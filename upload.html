@@ -3,57 +3,162 @@
 <head>
 <meta charset="utf-8" />
 <title>Upload a track — J/80 / J/70 Racing</title>
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="stylesheet" href="style.css" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0f1924" />
 <style>
-  body { display: flex; flex-direction: column; padding: 24px; max-width: 640px; margin: 0 auto; }
-  h1 { color: #dbe7f3; margin: 0 0 4px; }
-  .hint { color: #8aa0b6; font-size: 12px; margin: 0 0 24px; }
-  label { display: block; color: #b6c6d6; font-size: 12px; margin-bottom: 4px; }
-  select, input[type=text], input[type=password] {
-    width: 100%; background: #16263a; color: #dbe7f3;
-    border: 1px solid #2d4661; border-radius: 6px;
-    padding: 8px 10px; font-size: 14px; margin-bottom: 16px;
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: #0f1924; color: #dbe7f3;
+    font: 15px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif;
+    /* Phones: 16px gutters, clear of the notch / home bar. */
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+             max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   }
+  main { max-width: 640px; margin: 0 auto; }
+  @media (min-width: 700px) { body { padding-top: 32px; padding-bottom: 48px; } }
+
+  a.back {
+    display: inline-flex; align-items: center; min-height: 44px;
+    color: #6ea8ff; text-decoration: none; font-size: 15px;
+  }
+  a.back:hover { text-decoration: underline; }
+  h1 { font-size: 24px; margin: 4px 0 6px; line-height: 1.2; }
+  .intro { color: #8aa0b6; font-size: 14px; margin: 0 0 20px; }
+
+  .step {
+    background: #13212f; border: 1px solid #22374f; border-radius: 12px;
+    padding: 16px; margin-bottom: 14px;
+  }
+  .step-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .step-num {
+    flex: 0 0 28px; height: 28px; border-radius: 50%;
+    background: #1e3a5f; color: #cfe1ff; font-weight: 700; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .step-head label, .step-head h2 { font-size: 16px; font-weight: 600; margin: 0; color: #dbe7f3; }
+  .step-note { color: #8aa0b6; font-size: 13px; margin: 8px 0 0; }
+
+  /* 16px text stops iOS zooming in when a field gets focus. */
+  select, input[type=text], input[type=password] {
+    width: 100%; min-height: 48px; background: #16263a; color: #dbe7f3;
+    border: 1px solid #2d4661; border-radius: 8px;
+    padding: 10px 12px; font: inherit; font-size: 16px;
+  }
+  select:focus, input:focus, button:focus-visible {
+    outline: 2px solid #6ea8ff; outline-offset: 1px;
+  }
+  #otherBoat { margin-top: 10px; }
+  .code-row { display: flex; gap: 8px; }
+  .code-row input { flex: 1; min-width: 0; }
+  .btn-ghost {
+    flex: 0 0 auto; min-height: 48px; padding: 0 14px;
+    background: #1e3148; color: #dbe7f3; border: 1px solid #2d4661; border-radius: 8px;
+    font: inherit; font-size: 14px; cursor: pointer;
+  }
+
   #drop {
-    border: 2px dashed #3b5470; border-radius: 8px; padding: 40px 20px;
-    text-align: center; color: #8aa0b6; cursor: pointer;
-    transition: background 0.1s, border-color 0.1s; margin-bottom: 16px;
+    border: 2px dashed #3b5470; border-radius: 10px; padding: 18px 14px;
+    text-align: center; color: #8aa0b6;
+    transition: background 0.1s, border-color 0.1s;
   }
   #drop.hover { background: #16263a; border-color: #6ea8ff; color: #dbe7f3; }
-  #drop strong { color: #dbe7f3; }
-  #log { background: #0f1924; border: 1px solid #264168; border-radius: 6px;
-    padding: 10px 12px; font-family: ui-monospace, monospace; font-size: 12px;
-    color: #dbe7f3; min-height: 100px; white-space: pre-wrap; overflow-y: auto;
-    max-height: 300px; }
-  .row-log { margin: 2px 0; }
-  .ok { color: #6fd06b; }
-  .err { color: #f87171; }
-  .progress { color: #facc15; }
-  a.back { color: #6ea8ff; text-decoration: none; font-size: 13px; }
-  a.back:hover { text-decoration: underline; }
+  #pickBtn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; min-height: 56px; padding: 12px 16px;
+    background: #2f6fd6; color: #fff; border: 0; border-radius: 10px;
+    font: inherit; font-size: 17px; font-weight: 600; cursor: pointer;
+  }
+  #pickBtn:hover { background: #3a7ce6; }
+  #pickBtn:disabled { background: #2a3d55; color: #8aa0b6; cursor: default; }
+  .drop-or { margin-top: 10px; font-size: 13px; }
+  /* Drag-and-drop only exists with a mouse: hide the hint on touch screens. */
+  @media (pointer: coarse) {
+    #drop { border: 0; padding: 0; }
+    .drop-or { display: none; }
+  }
+  .formats { color: #8aa0b6; font-size: 13px; margin: 10px 0 0; }
+
+  #results { list-style: none; margin: 0; padding: 0; }
+  #results:empty { display: none; }
+  #summary { font-weight: 600; margin: 0 0 8px; }
+  #summary:empty { display: none; }
+  .res {
+    display: flex; gap: 10px; align-items: flex-start;
+    background: #16263a; border: 1px solid #264168; border-radius: 8px;
+    padding: 10px 12px; margin-bottom: 8px;
+  }
+  .res-icon { flex: 0 0 20px; font-weight: 700; text-align: center; }
+  .res-body { flex: 1; min-width: 0; }
+  .res-name { font-weight: 600; overflow-wrap: anywhere; }
+  .res-detail { font-size: 13px; color: #8aa0b6; overflow-wrap: anywhere; }
+  .res.ok .res-icon { color: #6fd06b; }
+  .res.err { border-color: #7a2e35; }
+  .res.err .res-icon, .res.err .res-detail { color: #f87171; }
+  .res.progress .res-icon { color: #facc15; }
+
+  details.help {
+    background: #13212f; border: 1px solid #22374f; border-radius: 12px;
+    padding: 0 16px; margin-top: 14px;
+  }
+  details.help summary {
+    min-height: 48px; display: flex; align-items: center;
+    cursor: pointer; font-weight: 600; color: #b6c6d6;
+  }
+  details.help[open] summary { border-bottom: 1px solid #22374f; }
+  details.help ul { padding-left: 20px; margin: 12px 0 16px; color: #b6c6d6; font-size: 14px; }
+  details.help li { margin: 6px 0; }
+  code { background: #16263a; border: 1px solid #2a4263; border-radius: 3px; padding: 0 4px; font-size: 13px; }
 </style>
 </head>
 <body>
-<div style="margin-bottom: 16px;"><a class="back" href="/">← Back to replay</a></div>
+<main>
+<a class="back" href="/">← Back to replay</a>
 <h1>Upload a race track</h1>
-<p class="hint">
-  Pick your boat, then drag your track file(s) onto the box below — Velocitek <code>.VTK</code>, GPX, TCX, Garmin FIT or Vakaros <code>.vkx</code> / CSV. The date is read automatically from the file. Files go straight to the fleet's shared storage; the race-day list on the main page refreshes on the next visit.
+<p class="intro">
+  Works from a computer, phone or tablet. The race date is read from the file, and your track shows up in the race-day list on your next visit.
 </p>
 
-<label for="code">Fleet upload code</label>
-<input type="password" id="code" autocomplete="off" placeholder="Ask the fleet captain — remembered in this browser" />
+<section class="step">
+  <div class="step-head"><span class="step-num">1</span><label for="code">Fleet upload code</label></div>
+  <div class="code-row">
+    <input type="password" id="code" autocomplete="off" autocapitalize="off" spellcheck="false"
+      placeholder="Ask the fleet captain" />
+    <button type="button" class="btn-ghost" id="showCode" aria-pressed="false">Show</button>
+  </div>
+  <p class="step-note">Remembered on this device after your first upload.</p>
+</section>
 
-<label for="boat">Boat</label>
-<select id="boat"></select>
-<input type="text" id="otherBoat" placeholder="Boat name (letters, numbers, spaces)" maxlength="32" hidden />
+<section class="step">
+  <div class="step-head"><span class="step-num">2</span><label for="boat">Your boat</label></div>
+  <select id="boat"></select>
+  <input type="text" id="otherBoat" placeholder="Boat name (letters, numbers, spaces)" maxlength="32" hidden />
+</section>
 
-<div id="drop">
-  <strong>Drop track files here</strong><br>or click to pick
-  <input type="file" id="pickFiles" accept=".vtk,.VTK,.gpx,.GPX,.tcx,.TCX,.fit,.FIT,.csv,.CSV,.vkx,.VKX" multiple hidden>
-</div>
+<section class="step">
+  <div class="step-head"><span class="step-num">3</span><h2>Your track files</h2></div>
+  <div id="drop">
+    <button type="button" id="pickBtn">Choose track files</button>
+    <div class="drop-or">or drag them onto this box</div>
+    <input type="file" id="pickFiles" multiple hidden>
+  </div>
+  <p class="formats">Velocitek <code>.VTK</code>, GPX, TCX, Garmin FIT, Vakaros <code>.vkx</code> or CSV. You can pick several files at once.</p>
+</section>
 
-<div id="log"></div>
+<p id="summary" aria-live="polite"></p>
+<ul id="results"></ul>
+
+<details class="help">
+  <summary>Uploading from a phone or tablet</summary>
+  <ul>
+    <li><b>iPhone / iPad:</b> the file needs to be in the <b>Files</b> app first. From an email or chat, press and hold the attachment and choose <b>Save to Files</b>; from a sailing app, use its <b>Share / Export</b> button, then <b>Save to Files</b>. Then tap <b>Choose track files</b> → <b>Browse</b>.</li>
+    <li><b>Android:</b> exported or downloaded files usually land in <b>Downloads</b>. Tap <b>Choose track files</b> and open that folder.</li>
+    <li>Pick all of a day's files in one go: tap the first one, then tap the others.</li>
+    <li>Uploading the same file twice is fine. It's recognised and skipped.</li>
+  </ul>
+</details>
+</main>
 
 <script src="race-results/races.js"></script>
 <script src="fit.js"></script>
@@ -61,15 +166,25 @@
 <script>
 const dropEl = document.getElementById("drop");
 const pickEl = document.getElementById("pickFiles");
-const logEl = document.getElementById("log");
+const pickBtn = document.getElementById("pickBtn");
+const resultsEl = document.getElementById("results");
+const summaryEl = document.getElementById("summary");
 const boatEl = document.getElementById("boat");
 const otherBoatEl = document.getElementById("otherBoat");
 const codeEl = document.getElementById("code");
+const showCodeEl = document.getElementById("showCode");
 
 const LS_CODE = "sailing.uploadCode";
 const LS_BOAT = "sailing.uploadBoat";
 function lsGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } }
+
+// iOS and some Android pickers grey out files whose extension they don't
+// recognise (.vtk, .vkx, .fit), so only filter the picker with a mouse;
+// handleFiles() checks extensions either way.
+if (matchMedia("(pointer: fine)").matches) {
+  pickEl.accept = ".vtk,.VTK,.gpx,.GPX,.tcx,.TCX,.fit,.FIT,.csv,.CSV,.vkx,.VKX";
+}
 
 // R2 folder names only allow [A-Za-z0-9 '._-] (see BOAT_RE in _worker.js),
 // so curly apostrophes become straight ones and anything else is dropped —
@@ -86,6 +201,11 @@ function populateBoats() {
     .map(([sail, name]) => ({ sail, name, folder: folderName(name) }))
     .filter((b) => b.folder)
     .sort((a, b) => a.name.localeCompare(b.name));
+  const pick = document.createElement("option");
+  pick.value = "-";
+  pick.textContent = "Pick your boat…";
+  pick.disabled = true;
+  boatEl.appendChild(pick);
   for (const b of boats) {
     const opt = document.createElement("option");
     opt.value = b.folder;
@@ -99,6 +219,7 @@ function populateBoats() {
   const saved = lsGet(LS_BOAT);
   if (saved && boats.some((b) => b.folder === saved)) boatEl.value = saved;
   else if (saved) { boatEl.value = ""; otherBoatEl.value = saved; }
+  else boatEl.value = "-";
   otherBoatEl.hidden = boatEl.value !== "";
 }
 populateBoats();
@@ -107,18 +228,32 @@ boatEl.addEventListener("change", () => {
   if (!otherBoatEl.hidden) otherBoatEl.focus();
 });
 codeEl.value = lsGet(LS_CODE) || "";
+showCodeEl.addEventListener("click", () => {
+  const show = codeEl.type === "password";
+  codeEl.type = show ? "text" : "password";
+  showCodeEl.textContent = show ? "Hide" : "Show";
+  showCodeEl.setAttribute("aria-pressed", String(show));
+});
 
 function selectedBoat() {
+  if (boatEl.value === "-") return "";
   return boatEl.value || folderName(otherBoatEl.value);
 }
 
-function log(msg, cls = "") {
-  const row = document.createElement("div");
-  row.className = "row-log " + cls;
-  row.textContent = msg;
-  logEl.appendChild(row);
-  logEl.scrollTop = logEl.scrollHeight;
-  return row;
+// One card per file: icon, file name, and a detail line that changes as the
+// upload progresses.
+function addResult(name, detail, cls = "progress") {
+  const li = document.createElement("li");
+  li.innerHTML = '<span class="res-icon"></span><div class="res-body"><div class="res-name"></div><div class="res-detail"></div></div>';
+  li.querySelector(".res-name").textContent = name;
+  resultsEl.prepend(li);
+  const set = (d, c) => {
+    li.className = "res " + c;
+    li.querySelector(".res-icon").textContent = c === "ok" ? "✓" : c === "err" ? "✗" : "…";
+    li.querySelector(".res-detail").textContent = d;
+  };
+  set(detail, cls);
+  return set;
 }
 
 function hkDate(epochSec) {
@@ -201,13 +336,15 @@ async function dateFromFile(file) {
   return null;
 }
 
+// Returns true when the file is stored (or was already there).
 async function uploadOne(file, boat) {
-  const row = log(`${file.name} …`, "progress");
+  const set = addResult(file.name, "Reading date…");
   let date;
   try { date = await dateFromFile(file); }
-  catch (e) { row.className = "row-log err"; row.textContent = `${file.name} — couldn't read date: ${e.message}`; return; }
-  if (!date) { row.className = "row-log err"; row.textContent = `${file.name} — no timestamp found in file`; return; }
+  catch (e) { set(`Couldn't read the date: ${e.message}`, "err"); return false; }
+  if (!date) { set("No timestamp found in this file", "err"); return false; }
 
+  set(`Uploading to ${boat} · ${date}…`, "progress");
   // VTK historically uppercase; keep GPX/TCX/FIT as-is.
   const keepCaseName = /\.vtk$/i.test(file.name) ? file.name.toUpperCase() : file.name;
   const fd = new FormData();
@@ -220,34 +357,64 @@ async function uploadOne(file, boat) {
     const r = await fetch("/api/upload", {
       method: "POST", body: fd, headers: { "x-upload-token": codeEl.value.trim() },
     });
-    const data = await r.json();
+    const data = await r.json().catch(() => ({ error: `Upload failed (server error ${r.status}). Try again later.` }));
     if (r.ok) {
-      row.className = "row-log ok";
-      row.textContent = data.duplicate
-        ? `✓ ${boat} / ${date} / ${file.name} — already uploaded`
-        : `✓ ${boat} / ${date} / ${file.name}  (${(file.size/1024).toFixed(0)} KB)`;
-    } else {
-      row.className = "row-log err";
-      row.textContent = `✗ ${file.name} — ${data.error || r.statusText}`;
+      set(data.duplicate
+        ? `${boat} · ${date} · already uploaded`
+        : `${boat} · ${date} · ${(file.size / 1024).toFixed(0)} KB`, "ok");
+      return true;
     }
+    set(data.error || r.statusText, "err");
   } catch (e) {
-    row.className = "row-log err";
-    row.textContent = `✗ ${file.name} — ${e.message}`;
+    set(`No connection (${e.message}). Check your signal and try again.`, "err");
   }
+  return false;
+}
+
+function fail(msg, focusEl) {
+  summaryEl.textContent = msg;
+  summaryEl.style.color = "#f87171";
+  focusEl?.focus();
+}
+
+// Steps 1 and 2 must be filled in before files are picked or dropped.
+function readyToUpload() {
+  if (!codeEl.value.trim()) { fail("Enter the fleet upload code first (step 1).", codeEl); return false; }
+  if (!selectedBoat()) { fail("Pick your boat, or type its name, first (step 2).", otherBoatEl.hidden ? boatEl : otherBoatEl); return false; }
+  return true;
 }
 
 async function handleFiles(files) {
+  if (!readyToUpload()) return;
   const boat = selectedBoat();
-  if (!boat) { log("Pick your boat (or type its name) first", "err"); return; }
-  const supported = [...files].filter((f) => /\.(vtk|gpx|tcx|fit|csv|vkx)$/i.test(f.name));
-  if (!supported.length) { log("No .VTK / .GPX / .TCX / .FIT / .VKX / .CSV files", "err"); return; }
+  const all = [...files];
+  const supported = all.filter((f) => /\.(vtk|gpx|tcx|fit|csv|vkx)$/i.test(f.name));
+  for (const f of all) if (!supported.includes(f)) addResult(f.name, "Not a track file (.VTK / .GPX / .TCX / .FIT / .VKX / .CSV)", "err");
+  if (!supported.length) return fail("None of those files is a track file.");
   lsSet(LS_BOAT, boat);
   lsSet(LS_CODE, codeEl.value.trim());
-  for (const f of supported) await uploadOne(f, boat);
+
+  summaryEl.style.color = "";
+  pickBtn.disabled = true;
+  summaryEl.textContent = " ";
+  summaryEl.scrollIntoView({ behavior: "smooth", block: "start" });
+  let ok = 0;
+  for (let i = 0; i < supported.length; i++) {
+    summaryEl.textContent = `Uploading ${i + 1} of ${supported.length}…`;
+    if (await uploadOne(supported[i], boat)) ok++;
+  }
+  pickBtn.disabled = false;
+  summaryEl.textContent = ok === supported.length
+    ? `Done: ${ok} file${ok === 1 ? "" : "s"} uploaded.`
+    : `${ok} of ${supported.length} uploaded. See the errors below.`;
+  summaryEl.style.color = ok === supported.length ? "#6fd06b" : "#f87171";
 }
 
-dropEl.addEventListener("click", () => pickEl.click());
-pickEl.addEventListener("change", (e) => handleFiles(e.target.files));
+pickBtn.addEventListener("click", () => { if (readyToUpload()) pickEl.click(); });
+pickEl.addEventListener("change", (e) => {
+  handleFiles(e.target.files);
+  pickEl.value = ""; // so picking the same file again still fires "change"
+});
 ["dragenter", "dragover"].forEach((ev) =>
   dropEl.addEventListener(ev, (e) => { e.preventDefault(); dropEl.classList.add("hover"); })
 );
