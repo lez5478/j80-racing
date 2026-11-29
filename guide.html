@@ -114,24 +114,37 @@
 <p>The official RHKYC results for this race — finish times, elapsed, and DNFs. Your boat highlighted.</p>
 
 <h3>Wind shift over the race</h3>
-<p>A small chart of how the true wind direction shifted during the race. Useful for spotting persistent shifts you should have played.</p>
+<p>A small chart of how the true wind direction shifted during the race, read from the fleet's own tacks and gybes every 30 seconds (close-hauled boats sit at equal angles either side of the wind). Falls back to the hourly shore stations when the tracks can't tell. The same shifting wind turns the ladder rungs and laylines as the race plays.</p>
 
 <h3>Legs</h3>
-<p>Each leg of the course (start → mark 1 → mark 2 → finish):</p>
+<p>Each leg of the course (start → mark 1 → mark 2 → finish). The course is read off the best-placed loaded boat's path: its tacks are smoothed out and each piece is classed as beat, run or reach against the wind, so offset marks and reaching legs count too.</p>
 <ul>
   <li><b>Type</b> — Beat (upwind), Run (downwind), Reach</li>
   <li><b>Dist / Time / SOG</b> — distance sailed, time, average speed</li>
+  <li><b>Polar</b> — average speed as a % of the J/80 polar at the fleet's wind strength (needs 3+ boats, or station wind)</li>
   <li><b>Tk/Gy</b> — tacks and gybes on that leg</li>
 </ul>
 
 <h3>Maneuvers</h3>
-<p>Every tack and gybe in the race, with how much speed was lost and how long it took to recover. <i>Pre-start maneuvers are excluded</i> — only what happened after the gun.</p>
+<p>Every tack and gybe in the race, with how much speed was lost, what it <b>cost</b> in seconds (hover for metres: ground lost against the speed made good before it), and how long it took to recover. <i>Pre-start maneuvers are excluded</i> — only what happened after the gun.</p>
 
 <h3>Polar (this race)</h3>
 <p>A radar plot of your speed at every wind angle, compared with a reference J/80 polar. Bumps outside the reference = you were sailing fast for the conditions.</p>
 
-<h3>Gap vs another boat</h3>
-<p>Click another boat in the legend after selecting yours — get a chart of how the gap (in seconds) opened/closed over the race.</p>
+<h3>Gap vs another boat, the leader or the fleet</h3>
+<p>A chart of how the gap (in seconds) opened and closed over the race. Pick who to compare against in the dropdown: one boat, the <b>fleet leader</b> at each moment, or the <b>fleet median</b>. The gap is "how long ago the other boat was where you are now" along the course, so it stays right when one boat is on a run and the other still on the beat, and on reaching legs. Faint ticks mark your roundings.</p>
+
+<h3>Where time went</h3>
+<p>Leg by leg against the boat you picked (or the race winner when comparing to the leader): time gained (+) or lost (−), split into <b>speed</b> (steady speed along the leg, manoeuvres cut out), <b>manoeuvres</b> (tack and gybe losses) and <b>tactics</b> (everything else: shifts played, side of the course, extra distance).</p>
+
+<h3>Which side paid</h3>
+<p>With 3+ boats: for each beat and run, how much boats on the left and on the right of the mark-to-mark line gained against the fleet's median leg time.</p>
+
+<h3>Race stats additions</h3>
+<ul>
+  <li><b>Start</b>: where on the line you crossed (0% = pin), the line bias against the wind at the gun, and your rank one minute after the gun.</li>
+  <li><b>Performance</b>: % of polar at the wind strength of the moment, and the J/80 target speeds and angles upwind and downwind for that wind. The <b>vs target</b> readout under "Selected boat" shows it live.</li>
+</ul>
 
 <h3>Day coach report (PDF)</h3>
 <p>Click <b>Day coach report (PDF)</b> in the Race-stats panel. Generates a printable summary: start, wind, tactics, maneuvers, performance, fleet position, trends across your other races.</p>

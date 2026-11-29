@@ -33,3 +33,6 @@ Thumbs.db
 
 # Sample tracks from other devices (personal data, kept local only).
 Different\ format\ sail/
+
+# Launcher state (when the network refresh last ran).
+.cache/

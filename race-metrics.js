@@ -151,7 +151,17 @@ function officialFinishElapsed(track) {
   return parts[0] * 3600 + parts[1] * 60 + parts[2];
 }
 
-function liveTimeGap(trackA, trackB, atSec, windDeg, origin) {
+// Course-progress helpers from analysis.js (a global in the browser).
+function _analysisApi() {
+  if (typeof courseProgressOnCourse === "function") return { courseProgressOnCourse, legIndexAt, markPassages };
+  if (typeof require === "function") { try { return require("./analysis.js"); } catch { /* none */ } }
+  return null;
+}
+
+// `course` (optional, from buildRaceCourse) switches progress from the
+// wind-axis ladder to progress round the course's legs, which also counts
+// reaching legs.
+function liveTimeGap(trackA, trackB, atSec, windDeg, origin, course) {
   if (!trackA?.points?.length || !trackB?.points?.length) return null;
   // ---------- Frozen post-finish gap from committee results ----------
   // Once BOTH boats have crossed the line per the official elapsed times,
@@ -179,18 +189,43 @@ function liveTimeGap(trackA, trackB, atSec, windDeg, origin) {
   if (windDeg == null || !origin) return null;
   const aT = Math.max(trackA.tStart, Math.min(trackA.tEnd, atSec));
   const bT = Math.max(trackB.tStart, Math.min(trackB.tEnd, atSec));
-  const courseA = getCourseProgress(trackA, windDeg, origin);
-  const courseB = getCourseProgress(trackB, windDeg, origin);
+  const api = course ? _analysisApi() : null;
+  const gunSec = trackA.meta?.race?.start ? Date.parse(trackA.meta.race.start) / 1000 : trackA.tStart;
+  const useCourse = !!(api && course?.legs?.length);
+  // Both boats past the course's finish (no committee result loaded):
+  // freeze to the difference in their finish times.
+  if (useCourse && api.markPassages) {
+    const pa = api.markPassages(trackA, course, gunSec);
+    const pb = api.markPassages(trackB, course, gunSec);
+    const n = course.legs.length + 1;
+    if (pa.length === n && pb.length === n && atSec >= Math.max(pa[n - 1], pb[n - 1])) {
+      const gap = pb[n - 1] - pa[n - 1];
+      return {
+        gapSec: gap,
+        leader: Math.abs(gap) < 1 ? null : gap > 0 ? (trackA.meta?.boat || trackA.name) : (trackB.meta?.boat || trackB.name),
+        lateralM: null, legSign: 0, finished: true,
+      };
+    }
+  }
+  const courseA = useCourse ? api.courseProgressOnCourse(trackA, course, gunSec)
+                            : getCourseProgress(trackA, windDeg, origin);
+  const courseB = useCourse ? api.courseProgressOnCourse(trackB, course, gunSec)
+                            : getCourseProgress(trackB, windDeg, origin);
   const rawA = getWindProgress(trackA, windDeg, origin);
   const iA = _idxAtTime(trackA, aT);
   const iB = _idxAtTime(trackB, bT);
   // Leg sign for the selected boat (display only): direction of recent
-  // raw wind-axis motion. Positive = upwind, negative = downwind.
+  // raw wind-axis motion. Positive = upwind, negative = downwind; 0 = reach
+  // (only known with a course).
   const back = 30;
   const iAprev = _idxAtTime(trackA, Math.max(trackA.tStart, aT - back));
   const dtA = Math.max(1, aT - trackA.points[iAprev].t);
   const vA = (rawA[iA] - rawA[iAprev]) / dtA;
-  const sign = vA >= 0 ? 1 : -1;
+  let sign = vA >= 0 ? 1 : -1;
+  if (useCourse && aT >= gunSec) {
+    const type = course.legs[api.legIndexAt(trackA, course, gunSec, aT)]?.type;
+    sign = type === "beat" ? 1 : type === "run" ? -1 : 0;
+  }
   // Lateral offset of trackA from the rhumb through origin along wind axis.
   const windRad = windDeg * Math.PI / 180;
   const perpE = Math.cos(windRad), perpN = -Math.sin(windRad);
@@ -226,6 +261,24 @@ function liveTimeGap(trackA, trackB, atSec, windDeg, origin) {
   }
   if (crossT == null) return { gapSec: null, leader: null, lateralM, legSign: sign };
   const trailTimeNow = trail === trackA ? aT : bT;
+  // Plateau: progress stalls whenever a boat makes no ground (overstanding
+  // a mark, luffing, a reach the axis doesn't see). If the trailer is on
+  // such a flat stretch, match how long it has been stuck there against
+  // the leader's own stall at the same place — otherwise the gap would
+  // grow by the trailer's whole stall time and snap back afterwards.
+  const trailCourse = trail === trackA ? courseA : courseB;
+  const trailIdx = trail === trackA ? iA : iB;
+  let k = trailIdx;
+  while (k > 0 && trailCourse[k - 1] >= trailNow - 0.5) k--;
+  if (k < trailIdx) {
+    const stuckFor = trailTimeNow - trail.points[k].t;
+    let e = leadIdxNow;
+    for (let j = leadIdxNow; j > 0 && leadCourse[j - 1] >= trailNow - 0.5; j--) e = j - 1;
+    let f = e;
+    while (f + 1 <= leadIdxNow && leadCourse[f + 1] <= trailNow + 0.5) f++;
+    const leadFlatEnd = lead.points[f].t;
+    crossT = Math.min(crossT + stuckFor, leadFlatEnd);
+  }
   const gapAbs = trailTimeNow - crossT;
   const signedGap = (lead === trackA) ? gapAbs : -gapAbs;
   return {
@@ -234,6 +287,36 @@ function liveTimeGap(trackA, trackB, atSec, windDeg, origin) {
     lateralM,
     legSign: sign,
   };
+}
+
+// Gap of `me` over the race, every `step` s, against one boat
+// (mode "boat", rivals = [that boat]), the fleet leader at each moment
+// ("leader": the rival I'm furthest behind, or my margin over the next
+// boat when I'm leading) or the fleet median ("median"). Positive = ahead.
+// ctx: { windDeg, origin, course }. Returns [{ t, gap }].
+function gapSeries(me, rivals, mode, ctx, step = 5) {
+  if (!rivals.length) return [];
+  const { windDeg, origin, course } = ctx;
+  const gun = me.meta?.race?.start ? Date.parse(me.meta.race.start) / 1000 : me.tStart;
+  const t0 = Math.max(me.tStart, gun);
+  const t1 = mode === "boat" ? Math.min(me.tEnd, rivals[0].tEnd) : me.tEnd;
+  const out = [];
+  for (let t = t0; t <= t1; t += step) {
+    const gaps = [];
+    for (const r of rivals) {
+      // Past a rival's last fix its gap stays frozen (finished) or uses its
+      // last position, so only skip boats that haven't started recording.
+      if (t < r.tStart) continue;
+      const g = liveTimeGap(me, r, t, windDeg, origin, course);
+      if (g?.gapSec != null) gaps.push(g.gapSec);
+    }
+    if (!gaps.length) continue;
+    let gap;
+    if (mode === "median") { gaps.sort((a, b) => a - b); gap = gaps[gaps.length >> 1]; }
+    else gap = Math.min(...gaps);
+    out.push({ t, gap });
+  }
+  return out;
 }
 
 // True-wind direction implied by how the fleet sailed the first beat.
@@ -383,6 +466,6 @@ function normalizeBoatWind(perBoat) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { getWindProgress, getCourseProgress, officialFinishElapsed, liveTimeGap,
+  module.exports = { getWindProgress, getCourseProgress, officialFinishElapsed, liveTimeGap, gapSeries,
     impliedWindFromBeat, invertPolar, boatWindSamples, normalizeBoatWind };
 }

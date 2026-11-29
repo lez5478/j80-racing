@@ -109,13 +109,13 @@
   <div id="legs" hidden>
     <h2>Legs</h2>
     <table class="legs-table"><thead>
-      <tr><th></th><th>Type</th><th>Dist</th><th>Time</th><th>SOG</th><th>Tk/Gy</th></tr>
+      <tr><th></th><th>Type</th><th>Dist</th><th>Time</th><th>SOG</th><th title="Average speed as % of the J/80 polar at the fleet's wind">Polar</th><th>Tk/Gy</th></tr>
     </thead><tbody></tbody></table>
   </div>
   <div id="maneuvers" hidden>
     <h2>Maneuvers <span class="man-count"></span></h2>
     <table class="man-table"><thead>
-      <tr><th>#</th><th>Time</th><th>Type</th><th>Lost</th><th>Recover</th><th>Heel</th></tr>
+      <tr><th>#</th><th>Time</th><th>Type</th><th>Lost</th><th title="Distance and time the manoeuvre cost against the entry VMG">Cost</th><th>Recover</th><th>Heel</th></tr>
     </thead><tbody></tbody></table>
   </div>
   <div id="polarPlot" hidden>
@@ -124,9 +124,23 @@
     <div class="pp-info"></div>
   </div>
   <div id="gapChart" hidden>
-    <h2 class="gc-h2">Gap vs <span class="gc-other">—</span></h2>
+    <h2 class="gc-h2">Gap vs <select id="gapRival" class="gc-rival" aria-label="Compare against"></select></h2>
     <svg id="gapSvg" viewBox="0 0 300 80" preserveAspectRatio="none"></svg>
     <div class="gc-info"></div>
+  </div>
+  <div id="lossBreakdown" hidden>
+    <h2>Where time went <span class="lb-vs"></span></h2>
+    <table class="lb-table"><thead>
+      <tr><th>Leg</th><th>Type</th><th title="Time gained (+) or lost (−) on the leg">Total</th><th title="Steady-state speed along the leg">Speed</th><th title="Tack and gybe losses">Man.</th><th title="Shifts, side of course and distance sailed">Tactics</th></tr>
+    </thead><tbody></tbody></table>
+    <div class="lb-info"></div>
+  </div>
+  <div id="sidePaid" hidden>
+    <h2>Which side paid</h2>
+    <table class="sp-table"><thead>
+      <tr><th>Leg</th><th>Type</th><th>Left</th><th>Right</th></tr>
+    </thead><tbody></tbody></table>
+    <div class="sp-info"></div>
   </div>
   <div id="coachReport" hidden></div>
   <div id="raceStats" hidden>
@@ -162,6 +176,7 @@
         <div><span class="ro-label">Time</span><span class="ro-time">–</span></div>
         <div><span class="ro-label">Max SOG</span><span class="ro-max">–</span><span class="ro-unit">kn</span></div>
         <div><span class="ro-label">Wind here</span><span class="ro-wind">–</span><span class="ro-unit">km/h</span></div>
+        <div><span class="ro-label">vs target</span><span class="ro-target">–</span><span class="ro-unit">%</span></div>
       </div>
     </div>
   </div>
@@ -219,8 +234,12 @@ window.THREE = THREE;
 <script src="race-results/races.js"></script>
 <script src="fit.js"></script>
 <script src="track-parsers.js"></script>
+<script src="analysis.js"></script>
 <script src="race-metrics.js"></script>
 <script src="race-overrides.js"></script>
+<script src="sailing-analysis.js"></script>
+<script src="analysis-panels.js"></script>
+<script src="view3d.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

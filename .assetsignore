@@ -42,3 +42,6 @@ wind/barbs/
 
 # Docs
 *.md
+
+# Launcher state.
+.cache/
