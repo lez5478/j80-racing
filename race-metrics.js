@@ -35,13 +35,24 @@ function getWindProgress(track, windDeg, origin) {
 // hysteresis distance from its peak. Each completed leg contributes its
 // peak-to-start range to the total — tactical loops add ZERO.
 //
-// Within the current leg we use the rolling max excursion from the leg
-// start, so the metric is non-decreasing across the entire race.
+// Within each leg we use the rolling max excursion from the leg start, so
+// the metric is non-decreasing across the entire race.
+//
+// Legs are split at the actual turning point (the mark), not at the moment
+// the hysteresis confirms the turn — otherwise a boat that has just rounded
+// would sit frozen for ~80 m and then jump, which made the gap to a rival
+// still on the previous leg collapse and then overshoot. Replays know the
+// whole track, so looking ahead is fine.
+//
+// From the gun, the first leg is measured from the start line (origin), so
+// a boat that starts 50 m below the line is 50 m behind. Pre-gun samples
+// keep their raw distance from the line (not monotonic).
 const _courseProgressCache = new Map();
 const LEG_HYSTERESIS_M = 80;   // must "fall back" 80 m before counting a flip
 const SMOOTH_HALF_W = 15;       // ±15 samples ≈ ±30 s smoothing
 function getCourseProgress(track, windDeg, origin) {
-  const key = `${track.id}|${windDeg.toFixed(1)}|${origin.lat.toFixed(5)}|${origin.lon.toFixed(5)}`;
+  const gunSec = track.meta?.race?.start ? Date.parse(track.meta.race.start) / 1000 : null;
+  const key = `${track.id}|${windDeg.toFixed(1)}|${origin.lat.toFixed(5)}|${origin.lon.toFixed(5)}|${gunSec}`;
   const cached = _courseProgressCache.get(key);
   if (cached) return cached;
   const raw = getWindProgress(track, windDeg, origin);
@@ -54,34 +65,55 @@ function getCourseProgress(track, windDeg, origin) {
     smooth[i] = sum / (hi - lo + 1);
   }
   const cum = new Float64Array(n);
-  let legStartVal = smooth[0];
-  let legPeakVal = smooth[0];
-  let legDir = 0; // 0 = undetermined, 1 = upwind, -1 = downwind
-  let cumLegs = 0;
-  let runningMaxInLeg = 0;
-  for (let i = 1; i < n; i++) {
-    const v = smooth[i];
-    if (legDir === 0) {
-      if (Math.abs(v - legStartVal) > 20) {
-        legDir = v > legStartVal ? 1 : -1;
-        legPeakVal = v;
-      }
-    } else {
-      // Track peak (max excursion in legDir).
-      if ((v - legPeakVal) * legDir > 0) legPeakVal = v;
-      runningMaxInLeg = Math.max(runningMaxInLeg, Math.abs(legPeakVal - legStartVal));
-      // Reversal: have we fallen back > HYSTERESIS from the peak?
-      if ((legPeakVal - v) * legDir > LEG_HYSTERESIS_M) {
-        // Commit completed leg.
-        cumLegs += runningMaxInLeg;
-        runningMaxInLeg = 0;
-        legStartVal = legPeakVal;
-        legPeakVal = v;
-        legDir = -legDir;
-      }
-    }
-    cum[i] = cumLegs + runningMaxInLeg;
+  if (!n) return cum;
+  // First sample at/after the gun (or the track start when unknown).
+  let g = 0;
+  if (gunSec != null && isFinite(gunSec)) {
+    while (g < n - 1 && track.points[g].t < gunSec) g++;
   }
+  const fromLine = gunSec != null && isFinite(gunSec);
+
+  // Pass 1: indices of the turning points (marks), found with hysteresis.
+  const turns = [g];
+  let dir = 0, peakVal = smooth[g], peakIdx = g;
+  for (let i = g + 1; i < n; i++) {
+    const v = smooth[i];
+    if (dir === 0) {
+      if (Math.abs(v - smooth[g]) > 20) { dir = v > smooth[g] ? 1 : -1; peakVal = v; peakIdx = i; }
+      continue;
+    }
+    if ((v - peakVal) * dir > 0) { peakVal = v; peakIdx = i; }
+    if ((peakVal - v) * dir > LEG_HYSTERESIS_M) {
+      turns.push(peakIdx);
+      dir = -dir; peakVal = v; peakIdx = i;
+    }
+  }
+
+  // Pass 2: progress = completed legs + running max excursion in this leg.
+  let cumLegs = 0;
+  for (let k = 0; k < turns.length; k++) {
+    const i0 = turns[k];
+    const i1 = k + 1 < turns.length ? turns[k + 1] : n - 1;
+    const base = k === 0 && fromLine ? 0 : smooth[i0];
+    // Leg direction: towards the next turning point (or the leg's furthest
+    // excursion for the last, unfinished leg). The first leg off the line
+    // is a beat unless the data clearly says otherwise.
+    let legDir;
+    if (k + 1 < turns.length) legDir = smooth[i1] >= smooth[i0] ? 1 : -1;
+    else {
+      let hiV = -Infinity, loV = Infinity;
+      for (let i = i0; i <= i1; i++) { hiV = Math.max(hiV, smooth[i]); loV = Math.min(loV, smooth[i]); }
+      legDir = hiV - smooth[i0] >= smooth[i0] - loV ? 1 : -1;
+    }
+    let runMax = -Infinity;
+    for (let i = (k === 0 ? i0 : i0 + 1); i <= i1; i++) {
+      runMax = Math.max(runMax, (smooth[i] - base) * legDir);
+      cum[i] = cumLegs + runMax;
+    }
+    cumLegs += runMax === -Infinity ? 0 : runMax;
+  }
+  // Before the gun: raw distance from the line (or 0 without a gun).
+  for (let i = 0; i < g; i++) cum[i] = fromLine ? smooth[i] : cum[g];
   _courseProgressCache.set(key, cum);
   return cum;
 }

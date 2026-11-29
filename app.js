@@ -3062,12 +3062,14 @@ function renderGapChart(myTrack) {
     t.meta?.boat !== myTrack.meta?.boat);
   if (!others.length) { gapChartEl.hidden = true; return; }
   const other = others[0];
-  // Use the average of the START LINE midpoint as ref, or first point.
-  const ref = myTrack.meta?.startMarks?.rc && myTrack.meta?.startMarks?.pin
-    ? { lat: (myTrack.meta.startMarks.rc.lat + myTrack.meta.startMarks.pin.lat) / 2,
-        lon: (myTrack.meta.startMarks.rc.lon + myTrack.meta.startMarks.pin.lon) / 2 }
+  // Same wind axis and start-line origin as the match chip.
+  const raceName = myTrack.meta?.race?.name;
+  const windDeg = raceName ? raceWindByName.get(raceName) : null;
+  const sm = raceName ? startLineForRace(raceName) : null;
+  const ref = (sm?.rc && sm?.pin)
+    ? { lat: (sm.rc.lat + sm.pin.lat) / 2, lon: (sm.rc.lon + sm.pin.lon) / 2 }
     : myTrack.points[0];
-  const series = timeGapSeries(myTrack, other, ref);
+  const series = timeGapSeries(myTrack, other, ref, windDeg);
   if (series.length < 5) { gapChartEl.hidden = true; return; }
   gapChartEl.hidden = false;
   gcOther.textContent = other.meta?.boat || other.name;
@@ -4684,29 +4686,21 @@ matchChipEl?.addEventListener("click", () => {
   renderMatchChip();
 });
 
-function timeGapSeries(trackA, trackB, refLatLng) {
-  const t0 = Math.max(trackA.tStart, trackB.tStart);
+// Uses the same leg-aware course progress as the match chip (liveTimeGap),
+// so a boat on the run and a rival still on the beat are compared by how
+// far round the course each is — not by straight-line distance from the
+// start, which shrinks on every downwind leg.
+function timeGapSeries(trackA, trackB, origin, windDeg) {
+  if (windDeg == null || !origin) return [];
+  const gunSec = trackA.meta?.race?.start ? Date.parse(trackA.meta.race.start) / 1000 : -Infinity;
+  const t0 = Math.max(trackA.tStart, trackB.tStart, gunSec);
   const t1 = Math.min(trackA.tEnd, trackB.tEnd);
   if (t1 <= t0) return [];
-  const distFromRef = (p) => {
-    const dLat = (p.lat - refLatLng.lat) * 111_320;
-    const dLon = (p.lon - refLatLng.lon) * 111_320 * Math.cos(p.lat * Math.PI / 180);
-    return Math.sqrt(dLat * dLat + dLon * dLon);
-  };
-  const sampledA = [], sampledB = [];
-  for (let t = t0; t <= t1; t += 5) {
-    sampledA.push({ t, d: distFromRef(sampleAt(trackA, t)) });
-    sampledB.push({ t, d: distFromRef(sampleAt(trackB, t)) });
-  }
-  // For each A point, find the latest B sample with d ≤ A's d (B reaches same distance).
   const out = [];
-  for (const a of sampledA) {
-    let bMatchT = null;
-    for (let j = sampledB.length - 1; j >= 0; j--) {
-      if (sampledB[j].d <= a.d) { bMatchT = sampledB[j].t; break; }
-    }
-    if (bMatchT == null) continue;
-    out.push({ t: a.t, gap: bMatchT - a.t });
+  for (let t = t0; t <= t1; t += 5) {
+    const r = liveTimeGap(trackA, trackB, t, windDeg, origin);
+    if (r?.gapSec == null) continue;
+    out.push({ t, gap: r.gapSec });
   }
   return out;
 }

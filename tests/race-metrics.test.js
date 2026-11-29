@@ -54,6 +54,33 @@ test("liveTimeGap measures a 10 s lead up the beat", () => {
   near(flipped.lateralM, 50, 0.5, "B is 50 m right of the rhumb");
 });
 
+test("liveTimeGap holds steady while the leader runs and the rival still beats", () => {
+  // Beat 1000 m north at 3 m/s, run back at 4.5 m/s, twice, tacking ±150 m.
+  // Bravo sails the identical course 60 s later, so the gap is always 60 s —
+  // including the minute after each rounding when the boats are on
+  // opposite legs (it used to collapse towards 0 there, then overshoot).
+  const legs = [[0, 1000, 3], [1000, 0, 4.5], [0, 1000, 3], [1000, 0, 4.5]];
+  const course = (delay) => (s) => {
+    let tt = s - delay;
+    if (tt < 0) return 0;
+    for (const [a, b, v] of legs) {
+      const d = Math.abs(b - a) / v;
+      if (tt < d) return a + (b - a) * tt / d;
+      tt -= d;
+    }
+    return 0;
+  };
+  const zig = (delay) => (s) => 150 * Math.sin(Math.max(0, s - delay) / 60);
+  const race = { start: new Date(T0 * 1000).toISOString() };
+  const a = makeTrack("Alpha", 1300, course(0), zig(0), { race });
+  const b = makeTrack("Bravo", 1300, course(60), zig(60), { race });
+  for (let s = 120; s <= 1100; s += 5) {
+    const r = liveTimeGap(a, b, T0 + s, WIND, ORIGIN);
+    assert.equal(r.leader, "Alpha", `leader at ${s}s`);
+    near(r.gapSec, 60, 3, `gap at ${s}s`);
+  }
+});
+
 test("liveTimeGap needs wind + origin unless both boats have finished", () => {
   const a = makeTrack("Alpha", 100, (s) => s);
   const b = makeTrack("Bravo", 100, (s) => s);
